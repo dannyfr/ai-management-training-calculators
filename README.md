@@ -51,3 +51,9 @@ node test.cjs
 ```
 
 No open-source license has been selected on the owner's behalf. Public visibility is not the same as an open-source license.
+
+## Interactive graphs (v2)
+
+Seven numerical calculators now include live, dependency-free SVG sensitivity graphs. Drag the circular handles or use the existing numeric fields and sliders; focus a handle and use the arrow keys for keyboard adjustments. Hover to inspect curve values. TCO supports direct adjustment of setup and monthly cost endpoints. ROI has recovery-sensitivity and cumulative-value/cost views. Token economics has review-time and acceptance-rate views. Compliance and zero-failure charts use logarithmic scales where appropriate. The two scorecards provide selectable discrete rating plots and show weighted point contributions without treating unrelated criteria as a continuous variable. Mandatory gates remain independent.
+
+The chart model uses the same calculation engine and synthetic assumptions as the numerical results. The original calculator IDs and slide links are unchanged. All assets remain local and work offline; no external charting library or service is required.
