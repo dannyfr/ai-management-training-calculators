@@ -29,7 +29,7 @@ function graphModel(id,v,mode,C){
  case "zero":{
   const hi=Math.max(1000,v.n*2);
   const f=x=>C.zero({n:Math.max(1,Math.round(x)),confidence:v.confidence}).exact;
-  return {title:"Upper failure probability after zero observed failures",xLabel:"Independent tests (log scale)",yLabel:"One-sided upper bound (%)",lo:1,hi,logX:true,logY:true,series:[series(v.confidence+"% confidence",f)],marks:[mark("n",v.n,C.zero(v).exact)],note:"Drag the test-count marker. Logarithmic axes expose the diminishing bound across orders of magnitude."};
+  return {title:"Upper failure probability after zero observed failures",xLabel:"Independent tests (log scale)",yLabel:"Upper bound (%) · log scale",lo:1,hi,logX:true,logY:true,series:[series(v.confidence+"% confidence",f)],marks:[mark("n",v.n,C.zero(v).exact)],note:"Drag the test-count marker. Logarithmic axes expose the diminishing bound across orders of magnitude."};
  }
  case "capacity":{
   const f=x=>C.capacity({...v,reduction:x});
@@ -53,7 +53,7 @@ function mountGraph(d,host,entries,onChange,read,C){
  const make=(tag,attrs={},text)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==undefined)e.textContent=text;return e;};
  const html=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
  const box=html("figure","live-graph"),heading=html("figcaption","graph-heading"),label=html("div","graph-title"),controls=html("div","graph-controls"),legend=html("div","graph-legend"),svg=make("svg",{viewBox:`0 0 ${W} ${H}`,role:"group","aria-label":"Interactive sensitivity graph"}),readout=html("div","graph-readout"),note=html("p","graph-note");
- heading.append(label,controls);box.append(heading,legend,svg,readout,note);host.prepend(box);
+ heading.append(label,controls);box.append(heading,legend,svg,readout,note);host.insertBefore(box,host.querySelector(".layout"));
  let mode=d.id==="roi"?"recovery":"review",model=null,axes=null,drag=null,hover=null,last=null;
  const nf=(x)=>!Number.isFinite(x)?"Undefined":new Intl.NumberFormat("en-US",{maximumSignificantDigits:4,notation:Math.abs(x)>=1e6?"compact":"standard"}).format(x);
  const valid=(x)=>typeof x==="number"&&Number.isFinite(x);
@@ -79,6 +79,7 @@ function mountGraph(d,host,entries,onChange,read,C){
   const xLabel=model.xLabel.replace(" (log scale)","");
   readout.replaceChildren(html("span","graph-readout-x",xLabel+": "+nf(x)));
   model.series.forEach((s,i)=>{const t=html("span","",s.name+": "+nf(s.f(x)));t.style.color=colors[i%colors.length];readout.append(t);});
+  if(model.cross)readout.append(html("span","graph-break",model.cross.label));
  }
  function paint(){
   svg.replaceChildren();legend.replaceChildren();
@@ -106,7 +107,6 @@ function mountGraph(d,host,entries,onChange,read,C){
    g.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key))return;e.preventDefault();const ent=entries.find(a=>a.f.key===m.key),f=ent.f;const step=f.step*(e.shiftKey?10:1);const target=e.key==="Home"?f.min:e.key==="End"?f.max:last[m.key]+(["ArrowLeft","ArrowDown"].includes(e.key)?-step:step);set(m.key,target);svg.querySelector('[data-marker="'+i+'"]')?.focus();});
   });
   const selected=hover??model.marks[0]?.x??model.lo;showAt(selected);
-  if(model.cross)readout.append(html("span","graph-break",model.cross.label));
  }
  function draw(v){last=v;model=v?graphModel(d.id,v,mode,C):null;if(model&&!drag)axes=getAxes(model);if(model&&hover!==null)hover=Math.max(model.lo,Math.min(model.hi,hover));paint();}
  function set(key,value){const e=entries.find(a=>a.f.key===key);if(!e||!valid(value))return;const f=e.f;let x=f.min+Math.round((value-f.min)/f.step)*f.step;x=Math.max(f.min,Math.min(f.max,x));e.input.value=Number(x.toFixed(8));onChange();}
@@ -120,7 +120,7 @@ function mountGraph(d,host,entries,onChange,read,C){
 function mountScore(d,host,weights,ratings,onChange){
  const box=document.createElement("figure");box.className="live-graph score-plot";const h=document.createElement("figcaption");h.className="graph-title";h.textContent="Criterion ratings and weighted contributions";box.append(h);
  const note=document.createElement("p");note.className="graph-note";note.textContent="Select a discrete point on a rating row to update the scorecard. Unknown remains unresolved; mandatory gates stay separate.";const rows=[];
- d.score.criteria.forEach((criterion,i)=>{const row=document.createElement("div");row.className="rating-row";const name=document.createElement("span");name.textContent=criterion;const track=document.createElement("div");track.className="rating-track";const buttons=[];for(let j=1;j<=5;j++){const b=document.createElement("button");b.type="button";b.textContent=j;b.setAttribute("aria-label",criterion+" rating "+j);b.onclick=()=>{ratings[i].value=String(j);onChange();};track.append(b);buttons.push(b);}const value=document.createElement("span");value.className="rating-value";row.append(name,track,value);box.append(row);rows.push({buttons,value});});box.append(note);host.prepend(box);
+ d.score.criteria.forEach((criterion,i)=>{const row=document.createElement("div");row.className="rating-row";const name=document.createElement("span");name.textContent=criterion;const track=document.createElement("div");track.className="rating-track";const buttons=[];for(let j=1;j<=5;j++){const b=document.createElement("button");b.type="button";b.textContent=j;b.setAttribute("aria-label",criterion+" rating "+j);b.onclick=()=>{ratings[i].value=String(j);onChange();};track.append(b);buttons.push(b);}const value=document.createElement("span");value.className="rating-value";row.append(name,track,value);box.append(row);rows.push({buttons,value});});box.append(note);host.insertBefore(box,host.querySelector(".layout"));
  return {draw(){const ws=weights.map(w=>w.value===""?NaN:Number(w.value)),sum=ws.reduce((a,b)=>a+b,0);rows.forEach(({buttons,value},i)=>{const rating=ratings[i].value===""?null:Number(ratings[i].value);buttons.forEach((b,j)=>{b.classList.toggle("selected",rating===j+1);b.setAttribute("aria-pressed",String(rating===j+1));});value.textContent=rating===null?"Unknown":sum>0&&Number.isFinite(ws[i])?(100*ws[i]*rating/5/sum).toFixed(1)+" pts":"Undefined";});}};
 }
 if(typeof module==='object'&&module.exports)module.exports={graphModel};else globalThis.TrainingGraphs={mountGraph,mountScore};
